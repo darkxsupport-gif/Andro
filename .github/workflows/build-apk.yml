@@ -1,0 +1,39 @@
+name: Build DARK_X APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Find and unzip DARK_X project
+        run: |
+          ZIP_FILE=$(ls -1 *.zip | head -n 1)
+          echo "Found ZIP: $ZIP_FILE"
+          mkdir -p work
+          unzip -o "$ZIP_FILE" -d work
+          PROJ_DIR=$(find work -name "settings.gradle.kts" -exec dirname {} \; | head -n 1)
+          echo "PROJ_DIR=$PROJ_DIR" >> $GITHUB_ENV
+          echo "EXPLABS_API_KEY=${{ secrets.EXPLABS_API_KEY }}" > "$PROJ_DIR/local.properties"
+
+      - name: Build Debug APK
+        run: gradle -p "$PROJ_DIR" assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DARK_X-debug-apk
+          path: work/**/app/build/outputs/apk/debug/app-debug.apk
