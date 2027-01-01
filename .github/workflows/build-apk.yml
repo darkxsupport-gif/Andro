@@ -20,18 +20,24 @@ jobs:
         with:
           gradle-version: "8.7"
 
-      - name: Find and unzip DARK_X project
+      - name: Unzip & inject EXPLABS_API_KEY
+        env:
+          KEY: ${{ secrets.EXPLABS_API_KEY }}
         run: |
+          if [ -z "$KEY" ]; then
+            echo "ERROR: EXPLABS_API_KEY is empty! Check exact secret spelling."
+            exit 1
+          fi
           ZIP_FILE=$(ls -1 *.zip | head -n 1)
-          echo "Found ZIP: $ZIP_FILE"
           mkdir -p work
           unzip -o "$ZIP_FILE" -d work
           PROJ_DIR=$(find work -name "settings.gradle.kts" -exec dirname {} \; | head -n 1)
           echo "PROJ_DIR=$PROJ_DIR" >> $GITHUB_ENV
-          echo "EXPLABS_API_KEY=${{ secrets.EXPLABS_API_KEY }}" > "$PROJ_DIR/local.properties"
+          echo "EXPLABS_API_KEY=$KEY" > "$PROJ_DIR/local.properties"
+          echo "OK: Key injected (length: ${#KEY})"
 
       - name: Build Debug APK
-        run: gradle -p "$PROJ_DIR" assembleDebug --no-daemon
+        run: gradle -p "$PROJ_DIR" clean assembleDebug --no-daemon --no-build-cache
 
       - uses: actions/upload-artifact@v4
         with:
